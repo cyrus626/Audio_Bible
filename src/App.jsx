@@ -1,18 +1,32 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
-import Sidebar from "@/components/Sidebar"
+
 import AudioBar from "@/components/AudioBar"
-import Reader from "@/components/Reader"
+import ConnectionToast from "@/components/ConnectionToast"
 import GoTo from "@/components/GoTo"
+import HelpDialog from "@/components/HelpDialog"
+import OfflineManager from "@/components/OfflineManager"
+import Reader from "@/components/Reader"
+import SettingsMenu from "@/components/SettingsMenu"
+import Sidebar from "@/components/Sidebar"
+import Tour from "@/components/Tour"
 import TranslationPicker from "@/components/TranslationPicker"
+
 import { getAudioLinks } from "@/lib/api"
-import { applySpeed, useAudioMemory } from "@/lib/audioControls"
+import { applySpeed, useAudioMemory, useKeepPosition } from "@/lib/audioControls"
 import { splitTestaments } from "@/lib/books"
 import { loadState, saveState } from "@/lib/storage"
 import { buildVerseStarts, seekTo, useVerseTracker } from "@/lib/tracker"
 import { useBooks, useChapter, useTranslations } from "@/lib/useBible"
 import { useHashRoute } from "@/lib/useHashRoute"
+import { useInstall } from "@/lib/useInstall"
+import { useOnline } from "@/lib/useOnline"
+import { useLocalAudio, useOfflineAudio } from "@/lib/useOfflineAudio"
 import { useSettings } from "@/lib/useSettings"
+
+
+
+
 
 // Scroll to a verse and flash a ring around it for 2 seconds
 function scrollToVerse(container, n) {
@@ -25,14 +39,19 @@ function scrollToVerse(container, n) {
 
 export default function App() {
   const [route, navigate] = useHashRoute()
+
   const [menuOpen, setMenuOpen] = useState(false)
   const [reader, setReader] = useState(() => loadState().reader ?? null)
   const [audioEl, setAudioEl] = useState(null)
   const [resumeKey, setResumeKey] = useState(null) // chapter that should start playing by itself
+  const [helpOpen, setHelpOpen] = useState(false)
+  const [tourOpen, setTourOpen] = useState(() => !loadState().tourSeen)
+
   const mainRef = useRef(null)
   const targetVerse = useRef(null)
 
   const settings = useSettings()
+  const pwa = useInstall()
   const { follow, speed } = settings
   const translations = useTranslations()
   const books = useBooks(route.translation)
@@ -41,8 +60,17 @@ export default function App() {
 
   const chapterKey = `${route.translation}/${route.book}/${route.chapter}`
   const links = data ? getAudioLinks(data) : []
+
   // The reader whose recording is actually playing (falls back to the first one)
-  const activeReader = (links.find((l) => l.reader === reader) ?? links[0])?.reader
+  const activeLink = links.find((l) => l.reader === reader) ?? links[0]
+  const activeReader = activeLink?.reader
+  const offline = useOfflineAudio(activeLink?.url)
+  const isOnline = useOnline()
+
+  // A saved chapter always plays from the saved copy, so going online or offline changes nothing
+  const localSrc = useLocalAudio(activeLink?.url, offline.status === "saved")
+  useKeepPosition(audioEl, localSrc ?? activeLink?.url)
+
   const title = data
     ? `${data.book.commonName || data.book.name} ${data.chapter.number}`
     : `${route.book} ${route.chapter}`
@@ -145,6 +173,11 @@ export default function App() {
     saveState({ reader: name })
   }
 
+  function closeTour() {
+    saveState({ tourSeen: true })
+    setTourOpen(false)
+  }
+
   function changeTranslation(id) {
     navigate({ ...route, translation: id })
   }
@@ -160,18 +193,40 @@ export default function App() {
         currentChapter={route.chapter}
         onSelectChapter={selectChapter}
       />
+      {pwa.canInstall && (
+        <div className="p-3">
+          <Button className="w-full" onClick={pwa.install}>
+            Install Audio Bible
+          </Button>
+          <OfflineManager />
+          <div className="p-3 pt-0">
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={() => {
+                setMenuOpen(false)
+                setHelpOpen(true)
+              }}
+            >
+              Help &amp; About
+            </Button>
+          </div>
+        </div>
+      )}
     </>
   )
 
   return (
     <div className="flex h-dvh flex-col bg-background text-foreground">
-      <header className="flex h-14 shrink-0 items-center gap-3 border-b-4 border-double border-primary/50 px-4">
+      <ConnectionToast />
+      <header className="flex h-14 shrink-0 items-center gap-2 border-b-4 border-double border-primary/50 px-4 md:gap-3">
         <Button
           variant="outline"
           size="sm"
           className="md:hidden"
           onClick={() => setMenuOpen(true)}
           aria-label="Open book list"
+          data-tour="books"
         >
           Books
         </Button>
@@ -180,7 +235,8 @@ export default function App() {
         </h1>
         <span className="ml-auto hidden text-sm text-muted-foreground lg:inline">{title}</span>
 
-        <div className="ml-auto flex items-center gap-1 lg:ml-0">
+        {/* Tablets and desktops: buttons stay visible */}
+        <div data-tour="player" className="ml-auto hidden items-center gap-1 md:flex lg:ml-0">
           <Button
             variant="outline"
             size="sm"
@@ -207,19 +263,33 @@ export default function App() {
           >
             {settings.theme === "dark" ? "Light" : "Dark"}
           </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setHelpOpen(true)}
+            aria-label="Help and about"
+          >
+            ?
+          </Button>
         </div>
 
-        <TranslationPicker
-          translations={translations}
-          value={route.translation}
-          onChange={changeTranslation}
-        />
+        <div className="ml-auto flex items-center gap-2 md:ml-0">
+          <div data-tour="translation">
+            <TranslationPicker
+              translations={translations}
+              value={route.translation}
+              onChange={changeTranslation}
+            />
+          </div>
+          <div className="md:hidden" data-tour="settings">
+            <SettingsMenu settings={settings} />
+          </div>
+        </div>
       </header>
 
       <div className="flex min-h-0 flex-1">
-        <aside className="hidden w-64 shrink-0 overflow-y-auto border-r md:block">{sidebar}</aside>
-
-        <main ref={mainRef} className="flex-1 overflow-y-auto">
+        <aside data-tour="books" className="hidden w-64 shrink-0 overflow-y-auto border-r md:block">{sidebar}</aside>
+        <main data-tour="books" ref={mainRef} className="flex-1 overflow-y-auto">
           <article
             className="mx-auto max-w-prose px-6 py-8"
             style={{ fontSize: `${settings.fontSize}px` }}
@@ -237,7 +307,7 @@ export default function App() {
         </main>
       </div>
 
-      <footer className="shrink-0">
+      <footer data-tour="player" className="shrink-0">
         <AudioBar
           title={title}
           translation={route.translation}
@@ -255,6 +325,9 @@ export default function App() {
           onToggleFollow={settings.toggleFollow}
           speed={settings.speed}
           onCycleSpeed={settings.cycleSpeed}
+          offline={offline}
+          isOnline={isOnline}
+          playSrc={localSrc}
         />
       </footer>
 
@@ -272,6 +345,16 @@ export default function App() {
           </div>
         </div>
       )}
+      {/* <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} /> */}
+      <HelpDialog
+        open={helpOpen}
+        onClose={() => setHelpOpen(false)}
+        onReplay={() => {
+          setHelpOpen(false)
+          setTourOpen(true)
+        }}
+      />
+      {tourOpen && <Tour onClose={closeTour} />}
     </div>
   )
 }

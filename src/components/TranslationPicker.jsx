@@ -74,7 +74,7 @@ export default function TranslationPicker({ translations, value, onChange }) {
       </Button>
 
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-1 w-80 max-w-[calc(100vw-2rem)] rounded-md border bg-background p-2 shadow-lg">
+        <div className="fixed inset-x-3 top-16 z-50 rounded-md border bg-background p-2 shadow-lg md:absolute md:inset-x-auto md:right-0 md:top-full md:mt-1 md:w-80">
           <input
             autoFocus
             type="search"
