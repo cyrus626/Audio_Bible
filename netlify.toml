@@ -1,9 +1,0 @@
-[build]
-  command = "npm run build"
-  publish = "dist"
-
-[[redirects]]
-  from = "/audio-proxy/*"
-  to = "https://audio.bible.helloao.org/:splat"
-  status = 200
-  force = true
