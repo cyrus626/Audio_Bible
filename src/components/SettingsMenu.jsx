@@ -12,7 +12,7 @@ function Section({ title, children }) {
   )
 }
 
-export default function SettingsMenu({ settings }) {
+export default function SettingsMenu({ settings, pwa, onHowToInstall }) {
   return (
     <Dropdown label="Settings" ariaLabel="Settings">
       <div className="space-y-4 text-sm">
@@ -45,6 +45,19 @@ export default function SettingsMenu({ settings }) {
             {settings.theme === "dark" ? "Switch to light" : "Switch to dark"}
           </Button>
         </Section>
+        {!pwa.installed && (
+          <Section title="App">
+            {pwa.canInstall ? (
+              <Button size="sm" onClick={pwa.install}>
+                Install Audio Bible
+              </Button>
+            ) : (
+              <Button variant="outline" size="sm" onClick={onHowToInstall}>
+                How to install
+              </Button>
+            )}
+          </Section>
+        )}
       </div>
     </Dropdown>
   )

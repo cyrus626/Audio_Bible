@@ -1,9 +1,14 @@
 import { useEffect, useState } from "react"
 
-// Chrome/Edge/Android tell us when the app can be installed; we keep that event
-// and fire it when the user presses our own "Install app" button.
+const ua = navigator.userAgent
+const IOS =
+  /iphone|ipad|ipod/i.test(ua) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+
+// Chrome/Edge/Android tell us when the app can be installed. index.html saves that event early
+// (before React starts), and we fire it when the user presses our own "Install" button.
 export function useInstall() {
-  const [promptEvent, setPromptEvent] = useState(null)
+  const [promptEvent, setPromptEvent] = useState(() => window.__installPrompt ?? null)
   const [installed, setInstalled] = useState(
     () =>
       window.matchMedia("(display-mode: standalone)").matches ||
@@ -13,9 +18,11 @@ export function useInstall() {
   useEffect(() => {
     const onPrompt = (e) => {
       e.preventDefault()
+      window.__installPrompt = e
       setPromptEvent(e)
     }
     const onInstalled = () => {
+      window.__installPrompt = null
       setInstalled(true)
       setPromptEvent(null)
     }
@@ -31,8 +38,9 @@ export function useInstall() {
     if (!promptEvent) return
     promptEvent.prompt()
     await promptEvent.userChoice
+    window.__installPrompt = null
     setPromptEvent(null)
   }
 
-  return { canInstall: !!promptEvent && !installed, install, installed }
+  return { canInstall: !!promptEvent && !installed, install, installed, isIos: IOS }
 }

@@ -104,9 +104,9 @@ function About() {
   )
 }
 
-export default function HelpDialog({ open, onClose, onReplay }) {
+export default function HelpDialog({ open, onClose, onReplay, initialTab = "use" }) {
   const ref = useRef(null)
-  const [tab, setTab] = useState("use")
+  const [tab, setTab] = useState(initialTab)
 
   useEffect(() => {
     const dialog = ref.current

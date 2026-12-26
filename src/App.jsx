@@ -45,6 +45,8 @@ export default function App() {
   const [audioEl, setAudioEl] = useState(null)
   const [resumeKey, setResumeKey] = useState(null) // chapter that should start playing by itself
   const [helpOpen, setHelpOpen] = useState(false)
+  const [helpTab, setHelpTab] = useState("use")
+  const [helpKey, setHelpKey] = useState(0)
   const [tourOpen, setTourOpen] = useState(() => !loadState().tourSeen)
 
   const mainRef = useRef(null)
@@ -178,6 +180,13 @@ export default function App() {
     setTourOpen(false)
   }
 
+  function openHelp(tab = "use") {
+    setHelpTab(tab)
+    setHelpKey((k) => k + 1) // makes the dialog start fresh on the requested tab
+    setMenuOpen(false)
+    setHelpOpen(true)
+  }
+
   function changeTranslation(id) {
     navigate({ ...route, translation: id })
   }
@@ -193,26 +202,29 @@ export default function App() {
         currentChapter={route.chapter}
         onSelectChapter={selectChapter}
       />
-      {pwa.canInstall && (
+      {!pwa.installed && (
         <div className="p-3">
-          <Button className="w-full" onClick={pwa.install}>
-            Install Audio Bible
-          </Button>
-          <OfflineManager />
-          <div className="p-3 pt-0">
-            <Button
-              variant="outline"
-              className="w-full"
-              onClick={() => {
-                setMenuOpen(false)
-                setHelpOpen(true)
-              }}
-            >
-              Help &amp; About
+          {pwa.canInstall ? (
+            <Button className="w-full" onClick={pwa.install}>
+              Install Audio Bible
             </Button>
-          </div>
+          ) : (
+            <Button variant="outline" className="w-full" onClick={() => openHelp("install")}>
+              How to install
+            </Button>
+          )}
         </div>
       )}
+      <OfflineManager />
+      <div className="p-3 pt-0">
+        <Button
+          variant="outline"
+          className="w-full"
+          onClick={() => openHelp()}
+        >
+          Help &amp; About
+        </Button>
+      </div>
     </>
   )
 
@@ -266,7 +278,7 @@ export default function App() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setHelpOpen(true)}
+            onClick={() => openHelp()}
             aria-label="Help and about"
           >
             ?
@@ -282,7 +294,7 @@ export default function App() {
             />
           </div>
           <div className="md:hidden" data-tour="settings">
-            <SettingsMenu settings={settings} />
+            <SettingsMenu settings={settings} pwa={pwa} onHowToInstall={() => openHelp("install")} />
           </div>
         </div>
       </header>
@@ -347,6 +359,8 @@ export default function App() {
       )}
       {/* <HelpDialog open={helpOpen} onClose={() => setHelpOpen(false)} /> */}
       <HelpDialog
+        key={helpKey}
+        initialTab={helpTab}
         open={helpOpen}
         onClose={() => setHelpOpen(false)}
         onReplay={() => {

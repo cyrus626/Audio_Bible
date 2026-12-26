@@ -22,6 +22,12 @@
       if (dark) document.documentElement.classList.add("dark")
     } catch (e) { }
   </script>
+  <script>
+    window.addEventListener("beforeinstallprompt", function (e) {
+      e.preventDefault()
+      window.__installPrompt = e
+    })
+  </script>
 </head>
 
 <body>
